@@ -32,16 +32,16 @@ final class Kart {
 
     // lx = w prawo, lz = w przód (względem kierunku gokarta)
     private static final List<Part> LAYOUT = List.of(
-            new Part(0.0, 0.3, 0.0, 0.9f, 0.3f, 1.2f, Material.BLACK_CONCRETE),     // podwozie
-            new Part(-0.55, 0.0, -0.6, 0.25f, 0.25f, 0.4f, Material.BLACK_CONCRETE), // tylne koło L
-            new Part(0.55, 0.0, -0.6, 0.25f, 0.25f, 0.4f, Material.BLACK_CONCRETE),  // tylne koło P
-            new Part(-0.55, 0.0, 0.6, 0.25f, 0.25f, 0.4f, Material.BLACK_CONCRETE),  // przednie koło L
-            new Part(0.55, 0.0, 0.6, 0.25f, 0.25f, 0.4f, Material.BLACK_CONCRETE),   // przednie koło P
-            new Part(0.0, 0.7, -0.2, 0.6f, 0.2f, 0.6f, Material.RED_CONCRETE),       // siedzenie
-            new Part(0.0, 0.9, 0.5, 0.5f, 0.1f, 0.5f, Material.YELLOW_CONCRETE)      // kierownica
+            new Part(0.0, 0.3, 0.0, 0.9f, 0.3f, 1.2f, Material.BLACK_CONCRETE),
+            new Part(-0.55, 0.0, -0.6, 0.25f, 0.25f, 0.4f, Material.BLACK_CONCRETE),
+            new Part(0.55, 0.0, -0.6, 0.25f, 0.25f, 0.4f, Material.BLACK_CONCRETE),
+            new Part(-0.55, 0.0, 0.6, 0.25f, 0.25f, 0.4f, Material.BLACK_CONCRETE),
+            new Part(0.55, 0.0, 0.6, 0.25f, 0.25f, 0.4f, Material.BLACK_CONCRETE),
+            new Part(0.0, 0.7, -0.2, 0.6f, 0.2f, 0.6f, Material.RED_CONCRETE),
+            new Part(0.0, 0.9, 0.5, 0.5f, 0.1f, 0.5f, Material.YELLOW_CONCRETE)
     );
-    private static final int REAR_LEFT = -1;   // lx tylnego koła lewego
-    private static final int REAR_RIGHT = 1;   // lx tylnego koła prawego
+    private static final int REAR_LEFT = -1;
+    private static final int REAR_RIGHT = 1;
 
     private final KartManager manager;
     private final World world;
@@ -51,8 +51,8 @@ final class Kart {
     private final List<Mark> marks = new ArrayList<>();
 
     private double x, y, z, yaw;
-    private double speed;      // bloki na tick, ujemna = wstecz
-    private double distance;   // przejechane bloki
+    private double speed;
+    private double distance;
     private Player rider;
     private Input input;
     private long ticks;
@@ -115,7 +115,6 @@ final class Kart {
         unridden = 0;
 
         Location at = loc(x, y, z);
-        // dźwięk uruchamiania
         world.playSound(at, Sound.BLOCK_PISTON_EXTEND, 1f, 0.5f);
         world.playSound(at, Sound.ENTITY_MINECART_INSIDE, 1f, 0.6f);
         world.playSound(at, Sound.ENTITY_MINECART_RIDING, 1f, 0.8f);
@@ -179,7 +178,6 @@ final class Kart {
             sprint = input.isSprint();
         }
 
-        // --- prędkość ---
         double maxTick = s.maxKmh() / 3.6 / 20.0;
         double boost = sprint ? s.nitroMul() : 1.0;
         double top = maxTick * boost;
@@ -188,15 +186,14 @@ final class Kart {
         if (fwd) {
             speed += accel;
         } else if (back) {
-            speed -= (speed > 0 ? accel * 2.0 : accel);   // hamulec
+            speed -= (speed > 0 ? accel * 2.0 : accel);
         } else {
-            speed *= 0.99;                                 // tarcie
+            speed *= 0.99;
         }
         if (rider == null) speed *= 0.96;
         if (speed > top) speed = Math.max(top, speed - accel);
         speed = Math.max(-maxTick * 0.3, Math.min(speed, top));
 
-        // --- skręt i drift ---
         double absSpeed = Math.abs(speed);
         boolean turning = left ^ right;
         drifting = jump && turning && absSpeed > maxTick * 0.3;
@@ -209,7 +206,6 @@ final class Kart {
         }
         if (drifting) speed *= 0.995;
 
-        // --- ruch (w krokach, żeby nie przeskakiwać bloków) ---
         double rad = Math.toRadians(yaw);
         double fx = -Math.sin(rad), fz = Math.cos(rad);
         if (speed != 0) {
@@ -222,19 +218,18 @@ final class Kart {
                 if (sf == null) {
                     x = nx;
                     z = nz;
-                    y -= 0.6;                  // spada
+                    y -= 0.6;
                 } else if (sf.y() - y > 1.01) {
-                    speed = 0;                 // ściana wyższa niż 1 blok
+                    speed = 0;
                     break;
                 } else {
-                    x = nx;                    // jedzie / wjeżdża na blok
+                    x = nx;
                     z = nz;
                     y = sf.y();
                 }
             }
         }
 
-        // --- podparcie: lawa i woda też trzymają gokarta ---
         Surface here = scan(x, y, z, floor(y + 0.01));
         boolean onLiquid = false;
         if (here == null) {
@@ -258,7 +253,6 @@ final class Kart {
                 "&6&lGokart &8| &e%.0f km/h &8| &b%.2f km",
                 absSpeed * 72.0, distance / 1000.0)));
 
-        // --- efekty ---
         double[] rear = offset(0, -1.1);
         Location rearLoc = loc(x + rear[0], y + 0.4, z + rear[1]);
         if (absSpeed > 0.02 && ticks % 2 == 0) {
@@ -288,19 +282,15 @@ final class Kart {
             return false;
         });
 
-        // --- actionbar przez 7 sekund po wsiadnięciu ---
         if (rider != null && ticks - mountedAt < ACTIONBAR_TICKS && ticks % 10 == 0) {
             rider.sendActionBar(actionBarText());
         }
     }
 
-    // ------------------------------------------------------------------
-
     private static net.kyori.adventure.text.Component actionBarText() {
         return Msg.c("&fW &7- Przód &8| &fD &7- Prawo &8| &fA &7- Lewo &8| &fS &7- Hamulec");
     }
 
-    /** Zwraca najwyższą powierzchnię (ciało stałe lub ciecz) w kolumnie od topK w dół. */
     private Surface scan(double px, double py, double pz, int topK) {
         int bx = floor(px), bz = floor(pz);
         for (int k = topK; k >= topK - 5; k--) {
@@ -334,7 +324,6 @@ final class Kart {
         if (marks.size() > MAX_MARKS) marks.remove(0).display().remove();
     }
 
-    /** Przesunięcie lokalne (w prawo, w przód) przeliczone na współrzędne świata. */
     private double[] offset(double lx, double lz) {
         double rad = Math.toRadians(yaw);
         double fx = -Math.sin(rad), fz = Math.cos(rad);
