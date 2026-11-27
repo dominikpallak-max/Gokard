@@ -1,9 +1,15 @@
 package pl.wavecode.gokart;
 
-import org.bukkit.command.PluginCommand;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public final class WaveGokart extends JavaPlugin {
+import java.util.Locale;
+
+public final class WaveGokart extends JavaPlugin implements CommandExecutor {
 
     private KartManager karts;
 
@@ -11,53 +17,106 @@ public final class WaveGokart extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         karts = new KartManager(this);
-
-        GokartCommand command = new GokartCommand(this);
-        PluginCommand pc = getCommand("wgokart");
-        if (pc != null) {
-            pc.setExecutor(command);
-            pc.setTabCompleter(command);
-        }
-
         getServer().getPluginManager().registerEvents(new Listeners(this), this);
-        getServer().getScheduler().runTaskTimer(this, karts::tick, 1L, 1L);
+        getCommand("wgokart").setExecutor(this);
+        karts.start();
+        getLogger().info("WaveGokart wlaczony.");
     }
 
     @Override
     public void onDisable() {
-        if (karts != null) {
-            karts.stopAll();
-        }
+        if (karts != null) karts.stopAll();
     }
 
-    public KartManager karts() {
+    KartManager karts() {
         return karts;
     }
 
-    public double maxSpeed() {
-        return Math.max(1, Math.min(99, getConfig().getDouble("max-predkosc", 60)));
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("pomoc")) {
+            help(sender);
+            return true;
+        }
+        if (!sender.hasPermission("wavegokart.admin")) {
+            Msg.send(sender, "&cNie masz uprawnień.");
+            return true;
+        }
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "daj" -> giveKart(sender, args);
+            case "predkosc" -> setNumber(sender, args, "max-predkosc", 10, 300);
+            case "przyspieszenie" -> setNumber(sender, args, "przyspieszenie-sekundy", 0.5, 30);
+            case "nitro" -> setNumber(sender, args, "nitro-mnoznik", 1, 5);
+            case "wylacz" -> {
+                karts.stopAll();
+                Msg.send(sender, "&aWszystkie gokarty usunięte.");
+            }
+            case "przeladuj" -> {
+                reloadConfig();
+                karts.loadSettings();
+                Msg.send(sender, "&aKonfiguracja przeładowana.");
+            }
+            default -> help(sender);
+        }
+        return true;
     }
 
-    public double accelSeconds() {
-        return Math.max(0.5, Math.min(20, getConfig().getDouble("przyspieszenie-sekundy", 3.0)));
+    private void giveKart(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            Msg.send(sender, "&cUżycie: &f/wgokart daj <nick> [ilość]");
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            Msg.send(sender, "&cGracz &f" + args[1] + " &cnie jest online.");
+            return;
+        }
+        int amount = 1;
+        if (args.length >= 3) {
+            try {
+                amount = Math.max(1, Math.min(64, Integer.parseInt(args[2])));
+            } catch (NumberFormatException e) {
+                Msg.send(sender, "&cIlość musi być liczbą.");
+                return;
+            }
+        }
+        for (int i = 0; i < amount; i++) {
+            target.getInventory().addItem(karts.createItem());
+        }
+        Msg.send(sender, "&aDano &f" + amount + " &agokart(ów) graczowi &f" + target.getName());
     }
 
-    public double nitroMultiplier() {
-        return Math.max(1.0, Math.min(2.5, getConfig().getDouble("nitro-mnoznik", 1.35)));
-    }
-
-    public void setMaxSpeed(double v) {
-        getConfig().set("max-predkosc", Math.max(1, Math.min(99, v)));
+    private void setNumber(CommandSender sender, String[] args, String path, double min, double max) {
+        if (args.length < 2) {
+            Msg.send(sender, "&cUżycie: &f/wgokart " + args[0] + " <wartość>");
+            return;
+        }
+        double value;
+        try {
+            value = Double.parseDouble(args[1].replace(',', '.'));
+        } catch (NumberFormatException e) {
+            Msg.send(sender, "&cWartość musi być liczbą.");
+            return;
+        }
+        if (value < min || value > max) {
+            Msg.send(sender, "&cWartość musi być między &f" + min + " &ca &f" + max);
+            return;
+        }
+        getConfig().set(path, value);
         saveConfig();
+        reloadConfig();
+        karts.loadSettings();
+        Msg.send(sender, "&aUstawiono &f" + path + " &a= &f" + value);
     }
 
-    public void setAccelSeconds(double v) {
-        getConfig().set("przyspieszenie-sekundy", Math.max(0.5, Math.min(20, v)));
-        saveConfig();
-    }
-
-    public void setNitroMultiplier(double v) {
-        getConfig().set("nitro-mnoznik", Math.max(1.0, Math.min(2.5, v)));
-        saveConfig();
+    private void help(CommandSender sender) {
+        Msg.send(sender, "&6&lWaveGokart &7- komendy:");
+        Msg.send(sender, "&e/wgokart pomoc &7- ta lista");
+        Msg.send(sender, "&e/wgokart daj <nick> [ilość] &7- daje gokarta");
+        Msg.send(sender, "&e/wgokart predkosc <km/h> &7- maks. prędkość");
+        Msg.send(sender, "&e/wgokart przyspieszenie <sek> &7- czas do maks. prędkości");
+        Msg.send(sender, "&e/wgokart nitro <mnożnik> &7- mnożnik nitro");
+        Msg.send(sender, "&e/wgokart wylacz &7- usuwa wszystkie gokarty");
+        Msg.send(sender, "&e/wgokart przeladuj &7- przeładowuje config");
     }
 }
