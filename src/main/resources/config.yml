@@ -1,3 +1,6 @@
+# Maksymalna prędkość gokarta w km/h
 max-predkosc: 60
+# Po ile sekundach gokart osiąga maksymalną prędkość
 przyspieszenie-sekundy: 3.0
+# Mnożnik prędkości przy nitro (Ctrl)
 nitro-mnoznik: 1.35
