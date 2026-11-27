@@ -1,18 +1,17 @@
 package pl.wavecode.gokart;
 
-import org.bukkit.Material;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
-import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerInputEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 
 public final class Listeners implements Listener {
 
@@ -22,58 +21,58 @@ public final class Listeners implements Listener {
         this.plugin = plugin;
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler
     public void onUse(PlayerInteractEvent e) {
-        if (e.getHand() != EquipmentSlot.HAND) {
-            return;
-        }
-        Action a = e.getAction();
-        if (a != Action.RIGHT_CLICK_AIR && a != Action.RIGHT_CLICK_BLOCK) {
-            return;
-        }
-        if (!plugin.karts().isKartItem(e.getItem())) {
-            return;
-        }
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+
+        ItemStack item = e.getItem();
+        KartManager manager = plugin.karts();
+        if (!manager.isKartItem(item)) return;
+
         e.setCancelled(true);
-        e.setUseItemInHand(Event.Result.DENY);
-        e.setUseInteractedBlock(Event.Result.DENY);
-
-        Player p = e.getPlayer();
-        if (!p.hasPermission("wavegokart.use")) {
-            Msg.send(p, "&cNie masz uprawnień do jazdy gokartem.");
+        Player player = e.getPlayer();
+        if (!player.hasPermission("wavegokart.use")) {
+            Msg.send(player, "&cNie masz uprawnień do jazdy gokartem.");
             return;
         }
-        if (p.hasCooldown(Material.MINECART)) {
-            return;
-        }
-        p.setCooldown(Material.MINECART, 10);
-        plugin.karts().toggle(p);
+        if (manager.ridingKart(player) != null) return;
+
+        Location at = e.getClickedBlock() != null
+                ? e.getClickedBlock().getLocation().add(0.5, 1, 0.5)
+                : player.getLocation();
+        at.setYaw(player.getLocation().getYaw());
+        manager.spawn(at, player);
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onSwap(PlayerSwapHandItemsEvent e) {
-        if (plugin.karts().has(e.getPlayer())) {
-            e.setCancelled(true);
-            plugin.karts().nitro(e.getPlayer());
-        }
+    @EventHandler
+    public void onInteractEntity(PlayerInteractEntityEvent e) {
+        KartManager manager = plugin.karts();
+        Kart kart = manager.kartOf(e.getRightClicked());
+        if (kart == null) return;
+
+        e.setCancelled(true);
+        if (manager.ridingKart(e.getPlayer()) != null) return;
+        kart.mount(e.getPlayer());
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onEntityClick(PlayerInteractEntityEvent e) {
-        if (plugin.karts().isKartEntity(e.getRightClicked())) {
-            e.setCancelled(true);
-        }
+    @EventHandler
+    public void onInput(PlayerInputEvent e) {
+        plugin.karts().onInput(e.getPlayer(), e.getInput());
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler
     public void onDamage(EntityDamageEvent e) {
-        if (plugin.karts().isKartEntity(e.getEntity())) {
-            e.setCancelled(true);
+        if (!(e.getEntity() instanceof Player player)) return;
+        if (plugin.karts().ridingKart(player) == null) return;
+        switch (e.getCause()) {
+            case LAVA, FIRE, FIRE_TICK, DROWNING, HOT_FLOOR -> e.setCancelled(true);
+            default -> { }
         }
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        plugin.karts().stop(e.getPlayer());
+        plugin.karts().onQuit(e.getPlayer());
     }
 }
