@@ -27,6 +27,7 @@ public final class WaveGokart extends JavaPlugin {
     public void onDisable() {
         if (karts != null) {
             karts.stopAll();
+            karts.saveSkins();
         }
     }
 
