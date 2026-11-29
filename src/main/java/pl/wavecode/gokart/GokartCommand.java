@@ -15,10 +15,12 @@ import java.util.stream.Collectors;
 public final class GokartCommand implements CommandExecutor, TabCompleter {
 
     private static final String PERMISSION = "wavegokart.admin";
+    private static final String USE = "wavegokart.use";
     private static final List<String> SUBS = List.of("daj", "predkosc", "przyspieszenie", "nitro", "model", "wylacz", "przeladuj", "pomoc");
 
     private static final String[] HELP = {
             "&b/wgokart daj <nick> [ilość] &8- &7daje gokarta do ekwipunku",
+            "&b/wgokart skin <nazwa> &8- &7zmienia wygląd gokarta (normalny, swiateczny, halloween, wakacyjny)",
             "&b/wgokart predkosc <1-99> &8- &7maksymalna prędkość w km/h",
             "&b/wgokart przyspieszenie <sekundy> &8- &7czas rozpędzania do maksimum",
             "&b/wgokart nitro <1.0-2.5> &8- &7mnożnik prędkości z nitro",
@@ -35,8 +37,16 @@ public final class GokartCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] a) {
+        if (a.length > 0 && a[0].equalsIgnoreCase("skin")) {
+            skin(sender, a);
+            return true;
+        }
         if (!sender.hasPermission(PERMISSION)) {
-            Msg.send(sender, "&cNie masz uprawnień.");
+            if (sender.hasPermission(USE)) {
+                Msg.send(sender, "&7Użycie: &f/wgokart skin <nazwa>");
+            } else {
+                Msg.send(sender, "&cNie masz uprawnień.");
+            }
             return true;
         }
         if (a.length == 0) {
@@ -64,6 +74,30 @@ public final class GokartCommand implements CommandExecutor, TabCompleter {
         for (String line : HELP) {
             sender.sendMessage(Msg.c("&8 » " + line));
         }
+    }
+
+    private void skin(CommandSender sender, String[] a) {
+        if (!(sender instanceof Player p)) {
+            Msg.send(sender, "&cTylko dla graczy.");
+            return;
+        }
+        if (!p.hasPermission(USE) && !p.hasPermission(PERMISSION)) {
+            Msg.send(p, "&cNie masz uprawnień.");
+            return;
+        }
+        if (a.length < 2) {
+            Skin cur = plugin.karts().skinOf(p.getUniqueId());
+            Msg.send(p, "&7Twój skin: &f" + cur.display + "&7. Dostępne: " + Skin.list());
+            Msg.send(p, "&7Użycie: &f/wgokart skin <nazwa>");
+            return;
+        }
+        Skin s = Skin.find(a[1]);
+        if (s == null) {
+            Msg.send(p, "&cNie ma takiego skina. Dostępne: " + Skin.list());
+            return;
+        }
+        plugin.karts().setSkin(p, s);
+        Msg.send(p, "&aUstawiono skin gokarta: &f" + s.display + "&a.");
     }
 
     private void give(CommandSender sender, String[] a) {
@@ -185,13 +219,33 @@ public final class GokartCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] a) {
-        if (!sender.hasPermission(PERMISSION)) {
+        boolean admin = sender.hasPermission(PERMISSION);
+        boolean use = sender.hasPermission(USE);
+        if (!admin && !use) {
             return List.of();
         }
         if (a.length == 1) {
-            return filter(SUBS, a[0]);
+            List<String> subs = new ArrayList<>();
+            if (admin) {
+                subs.addAll(SUBS);
+            }
+            subs.add("skin");
+            return filter(subs, a[0]);
         }
         String sub = a[0].toLowerCase();
+        if (sub.equals("skin")) {
+            if (a.length == 2) {
+                List<String> ids = new ArrayList<>();
+                for (Skin s : Skin.values()) {
+                    ids.add(s.id);
+                }
+                return filter(ids, a[1]);
+            }
+            return List.of();
+        }
+        if (!admin) {
+            return List.of();
+        }
         if (a.length == 2) {
             return switch (sub) {
                 case "daj", "wylacz" -> filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).collect(Collectors.toList()), a[1]);
