@@ -42,7 +42,7 @@ public final class Listeners implements Listener {
 
         Player p = e.getPlayer();
         if (!p.hasPermission("wavegokart.use")) {
-            Msg.send(p, "&cNie masz uprawnień do jazdy gokartem.");
+            Msg.alert(p, "Nie masz uprawnień do jazdy gokartem!");
             return;
         }
         if (p.hasCooldown(Material.MINECART)) {
