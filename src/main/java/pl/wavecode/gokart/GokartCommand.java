@@ -16,7 +16,7 @@ public final class GokartCommand implements CommandExecutor, TabCompleter {
 
     private static final String PERMISSION = "wavegokart.admin";
     private static final String USE = "wavegokart.use";
-    private static final List<String> SUBS = List.of("daj", "predkosc", "przyspieszenie", "nitro", "model", "wylacz", "przeladuj", "pomoc");
+    private static final List<String> SUBS = List.of("daj", "predkosc", "przyspieszenie", "nitro", "wylacz", "przeladuj", "pomoc");
 
     private static final String[] HELP = {
             "&b/wgokart daj <nick> [ilość] &8- &7daje gokarta do ekwipunku",
@@ -24,7 +24,6 @@ public final class GokartCommand implements CommandExecutor, TabCompleter {
             "&b/wgokart predkosc <1-99> &8- &7maksymalna prędkość w km/h",
             "&b/wgokart przyspieszenie <sekundy> &8- &7czas rozpędzania do maksimum",
             "&b/wgokart nitro <1.0-2.5> &8- &7mnożnik prędkości z nitro",
-            "&b/wgokart model <wysokość> <przód> &8- &7ustawia pozycję gokarta względem gracza",
             "&b/wgokart wylacz <nick> &8- &7wyłącza gokarta graczowi",
             "&b/wgokart przeladuj &8- &7wczytuje konfigurację od nowa"
     };
@@ -58,7 +57,6 @@ public final class GokartCommand implements CommandExecutor, TabCompleter {
             case "predkosc" -> speed(sender, a);
             case "przyspieszenie" -> accel(sender, a);
             case "nitro" -> nitro(sender, a);
-            case "model" -> model(sender, a);
             case "wylacz" -> off(sender, a);
             case "przeladuj" -> {
                 plugin.reloadConfig();
@@ -183,22 +181,6 @@ public final class GokartCommand implements CommandExecutor, TabCompleter {
         }
     }
 
-    private void model(CommandSender sender, String[] a) {
-        if (a.length < 3) {
-            Msg.send(sender, "&7Obecnie: wysokość &f" + plugin.modelY() + "&7, przód &f" + plugin.modelZ()
-                    + "&7. Użycie: &f/wgokart model <wysokość> <przód>");
-            return;
-        }
-        try {
-            double y = Double.parseDouble(a[1].replace(',', '.'));
-            double z = Double.parseDouble(a[2].replace(',', '.'));
-            plugin.setModel(y, z);
-            Msg.send(sender, "&aUstawiono pozycję gokarta: wysokość &f" + plugin.modelY() + "&a, przód &f" + plugin.modelZ() + "&a.");
-        } catch (NumberFormatException ex) {
-            Msg.send(sender, "&cTo nie są liczby.");
-        }
-    }
-
     private void off(CommandSender sender, String[] a) {
         if (a.length < 2) {
             Msg.send(sender, "&cUżycie: &f/wgokart wylacz <nick>");
@@ -252,15 +234,11 @@ public final class GokartCommand implements CommandExecutor, TabCompleter {
                 case "predkosc" -> filter(List.of("30", "60", "80", "99"), a[1]);
                 case "przyspieszenie" -> filter(List.of("1", "2", "3", "5"), a[1]);
                 case "nitro" -> filter(List.of("1.2", "1.35", "1.5", "2"), a[1]);
-                case "model" -> filter(List.of("0", "0.1", "0.2", "-0.1"), a[1]);
                 default -> List.of();
             };
         }
         if (a.length == 3 && sub.equals("daj")) {
             return filter(List.of("1", "2", "5"), a[2]);
-        }
-        if (a.length == 3 && sub.equals("model")) {
-            return filter(List.of("0", "0.1", "-0.1"), a[2]);
         }
         return List.of();
     }
