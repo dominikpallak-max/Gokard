@@ -1,5 +1,4 @@
 max-predkosc: 60
 przyspieszenie-sekundy: 3.0
 nitro-mnoznik: 1.35
-model-y: 0.1
-model-z: 0.0
+tekstura: false
